@@ -1,0 +1,20 @@
+variable,level,share
+history_segment,1) $0 - $100,0.35890625
+history_segment,2) $100 - $200,0.22271875
+history_segment,3) $200 - $350,0.192015625
+history_segment,4) $350 - $500,0.100140625
+history_segment,5) $500 - $750,0.076734375
+history_segment,"6) $750 - $1,000",0.029046875
+history_segment,"7) $1,000 +",0.0204375
+zip_code,Rural,0.149421875
+zip_code,Suburban,0.449625
+zip_code,Urban,0.400953125
+channel,Multichannel,0.12128125
+channel,Phone,0.437828125
+channel,Web,0.440890625
+mens,0,0.44896875
+mens,1,0.55103125
+womens,0,0.45028125
+womens,1,0.54971875
+newbie,0,0.49775
+newbie,1,0.50225
