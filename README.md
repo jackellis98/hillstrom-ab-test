@@ -18,11 +18,15 @@ pip install -e ".[dev]"
 pytest                    # all tests (downloads the dataset once)
 pytest -m "not data"      # offline tests only
 python scripts/01_first_look.py
+python scripts/02_validity.py
 ```
 
 ## Results so far
 
 - [Milestone 1: first look](results/m1/): data structure, arm sizes, pooled outcome rates.
+- [Milestone 2: validity checks](docs/m2-validity.md): no sample ratio mismatch, all
+  covariates balanced (|SMD| < 0.02), and covariates explain very little outcome
+  variance in the control arm.
 
 ## Data notes
 
