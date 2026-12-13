@@ -147,6 +147,7 @@ def run_r2_control(df: pd.DataFrame) -> None:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     df = load_hillstrom()
+    assert (df["history"] > 0).all(), "history must be positive to take its log"
     df["log_history"] = np.log(df["history"])
 
     run_srm(df)
