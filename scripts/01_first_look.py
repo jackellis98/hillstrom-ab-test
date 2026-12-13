@@ -9,29 +9,10 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from hillstrom.data import load_hillstrom
+from hillstrom.report import BLUE, TEXT, save_table, style_axes
 from hillstrom.summaries import pooled_outcome_rates, spend_profile
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "m1"
-
-BLUE = "#257de0"
-TEXT = "#191919"
-TEXT_MUTED = "#666666"
-GRID = "#e5e5e5"
-
-
-def save_table(df: pd.DataFrame, name: str, index: bool = False) -> None:
-    df.to_csv(OUT / f"{name}.csv", index=index)
-    (OUT / f"{name}.md").write_text(df.to_markdown(index=index, floatfmt=".4g") + "\n")
-
-
-def style_axes(ax) -> None:
-    for side in ["top", "right"]:
-        ax.spines[side].set_visible(False)
-    for side in ["left", "bottom"]:
-        ax.spines[side].set_color(GRID)
-    ax.tick_params(colors=TEXT_MUTED)
-    ax.yaxis.grid(True, color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
 
 
 def column_overview(df: pd.DataFrame) -> pd.DataFrame:
@@ -91,13 +72,13 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     df = load_hillstrom()
 
-    save_table(column_overview(df), "columns")
-    save_table(arm_sizes(df), "arm_sizes")
-    save_table(df[["recency", "history"]].describe().T, "numeric_covariates", index=True)
-    save_table(categorical_shares(df), "categorical_covariates")
-    save_table(pooled_outcome_rates(df), "pooled_outcomes")
+    save_table(column_overview(df), OUT, "columns")
+    save_table(arm_sizes(df), OUT, "arm_sizes")
+    save_table(df[["recency", "history"]].describe().T, OUT, "numeric_covariates", index=True)
+    save_table(categorical_shares(df), OUT, "categorical_covariates")
+    save_table(pooled_outcome_rates(df), OUT, "pooled_outcomes")
     profile = spend_profile(df["spend"])
-    save_table(pd.DataFrame([profile]).T.rename(columns={0: "value"}), "spend_profile", index=True)
+    save_table(pd.DataFrame([profile]).T.rename(columns={0: "value"}), OUT, "spend_profile", index=True)
 
     plot_history(df)
     plot_spenders(df)
