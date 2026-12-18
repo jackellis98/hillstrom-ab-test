@@ -32,6 +32,8 @@ explain before building, and go one milestone at a time.
   control arm, never split by arm.
 - The pre-registration fixes the primary metric, alpha, multiple-comparison method,
   variance-reduction covariates (M5) and segments (M6). Anything else is labelled exploratory.
+- From milestone 4 on, follow `docs/preregistration.md` exactly. Any departure is logged
+  in its "Deviations" section with date and reason, and anything not in it is labelled exploratory.
 - Hillstrom's results are published, so pre-registration here is a discipline, not
   true blinding. The README limitations section must say so.
 

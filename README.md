@@ -19,6 +19,7 @@ pytest                    # all tests (downloads the dataset once)
 pytest -m "not data"      # offline tests only
 python scripts/01_first_look.py
 python scripts/02_validity.py
+python scripts/03_power.py
 ```
 
 ## Results so far
@@ -27,6 +28,9 @@ python scripts/02_validity.py
 - [Milestone 2: validity checks](docs/m2-validity.md): no sample ratio mismatch, all
   covariates balanced (|SMD| < 0.02), and covariates explain very little outcome
   variance in the control arm.
+- [Milestone 3: pre-registration](docs/preregistration.md): visit as the primary metric,
+  three confirmatory comparisons with Holm correction, MDE of 1.11 pp for visit, a
+  smallest meaningful lift of 1.0 pp (70% power), and the analysis plan for milestones 4–7.
 
 ## Data notes
 
