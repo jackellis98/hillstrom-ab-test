@@ -302,6 +302,19 @@ Welch with Holm across C1–C3. It is breached if C1 or C2 shows spend significa
 control. A non-inferiority guardrail ("the interval rules out a loss larger than $X") would need
 a margin that was not pre-specified, so any such analysis is exploratory.
 
+**J10. Guardrail when the bootstrap disagrees; bootstrap seeds per comparison (added 2026-12-22,
+before any milestone 4 code was committed).**
+
+- *Guardrail (clarification, J4 and J5).* Welch with Holm alone decides the guardrail. If C1 or
+  C2 spend is significantly negative by Welch with Holm, the guardrail is flagged as breached
+  even when the bootstrap interval includes 0. In that case the note reads **"guardrail
+  breached (Welch); bootstrap interval disagrees"**, so the disagreement J4 describes is visible
+  without unflagging the guardrail.
+- *Seeds (change, J4).* Comparison i (C1 = 0, C2 = 1, C3 = 2) uses seed **20261222 + i**, instead
+  of the same seed for all three. With one shared seed, comparisons that share an arm would reuse
+  the same resampling sequence for it. Separate seeds keep the three bootstrap intervals'
+  Monte Carlo error independent. Still 10,000 resamples per comparison, run once.
+
 **J6. Relative lift (clarification, §7).** The denominator is the second arm of the comparison:
 control for C1 and C2, womens for C3. Reported as a point estimate only, with no interval and no test.
 
