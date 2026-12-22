@@ -248,4 +248,82 @@ drive the recommendation.
 
 ## 13. Deviations
 
-*None so far.* Any departure from this plan will be logged here with its date and reason.
+Any departure from this plan is logged here with its date and reason. The original plan is
+tagged `prereg-v1` in git.
+
+### D-1. Clarifications before unblinding (2026-12-22)
+
+Logged before any milestone 4 analysis code was written and before any outcome was compared
+between arms. Items are **clarifications** (they fill a gap without changing the plan)
+unless marked **change** (they alter what was written above).
+
+**J1. Standard error for the visit and conversion test (clarification, §7).** The z-test uses
+the same unpooled standard error as the interval,
+√(p̂_A(1−p̂_A)/n_A + p̂_B(1−p̂_B)/n_B). The test therefore rejects at the Bonferroni level
+exactly when the 98.33% interval excludes 0. A pooled standard error, which assumes H₀ is true,
+is not used.
+
+**J2. Holm and the intervals can disagree (clarification, §4, §6).** Holm alone decides
+significance; the 98.33% interval describes the size of the effect. Holm tests the second and
+third p-values at 0.05/2 and 0.05, so a comparison can be significant by Holm while its
+98.33% interval includes 0. Any such conflict is reported as "significant (Holm); the 98.33%
+interval includes 0 because Bonferroni intervals are conservative", and §6 is applied using the interval.
+
+**J3. Interpretation categories (change, §6).** The table in §6 leaves some intervals without
+a category. It is replaced by the eight symmetric categories below, implemented as
+`classify_effect` in `src/hillstrom/inference.py` and tested case by case. L and U are the
+interval's ends, and δ = 1.0 pp is the smallest meaningful effect.
+
+| # | Category | Condition |
+|---|---|---|
+| 1 | Meaningful positive | L ≥ δ |
+| 2 | Positive, possibly smaller than meaningful | 0 < L < δ ≤ U |
+| 3 | Positive, ruled out as meaningful | 0 < L and U < δ |
+| 4 | No meaningful effect | −δ < L ≤ 0 ≤ U < δ |
+| 5 | Inconclusive | L ≤ 0 ≤ U, and L ≤ −δ or U ≥ δ |
+| 6 | Negative, ruled out as meaningful | −δ < L and U < 0 |
+| 7 | Negative, possibly smaller than meaningful | L ≤ −δ < U < 0 |
+| 8 | Meaningful negative | U ≤ −δ |
+
+Boundary rules: intervals are closed, so an end exactly at 0 *includes* 0. An end exactly at
+±δ *reaches* δ, because δ is itself the smallest meaningful effect. For C1 and C2, "negative"
+means the email reduced visits (harm). For C3 (mens − womens), "negative" means the womens
+email did better, and it is read in exactly the same way as "positive".
+
+**J4. Bootstrap details (clarification and change, §7).** The bootstrap percentile interval
+uses the 98.33% level, matching §4. Each arm is resampled with replacement on its own, at its
+own size; 10,000 resamples with seed **20261222**, run once. *Change:* §7's rule "if Welch and
+bootstrap disagree on the sign" cannot happen, because both share the observed difference
+in means as their point estimate. It is replaced by: **spend is inconclusive for a comparison
+if exactly one of the Welch and bootstrap 98.33% intervals excludes 0.**
+
+**J5. Guardrail test (clarification, §3).** The guardrail reuses the secondary spend family:
+Welch with Holm across C1–C3. It is breached if C1 or C2 shows spend significantly *below*
+control. A non-inferiority guardrail ("the interval rules out a loss larger than $X") would need
+a margin that was not pre-specified, so any such analysis is exploratory.
+
+**J6. Relative lift (clarification, §7).** The denominator is the second arm of the comparison:
+control for C1 and C2, womens for C3. Reported as a point estimate only, with no interval and no test.
+
+**J7. Newcombe fallback (clarification, §7).** The analysis checks whether any arm has fewer
+than 10 events (visits or conversions) and stops with an error if so, rather than switching
+method silently. Newcombe's interval is implemented only if that condition is ever triggered.
+
+**J8. Sign convention and units (clarification, §2).** Every effect is A − B: mens − control,
+womens − control, mens − womens. Units are percentage points for visit and conversion and
+dollars per customer for spend. Rounding is applied only for display.
+
+**J9. No effect-size categories for conversion and spend in milestone 4 (clarification, §6, §10).**
+Their bar is set by the break-even cost in §10, which belongs to milestone 7. Milestone 4
+reports which values their intervals rule out, without placing them in the §6 categories.
+
+**Additions to reporting (clarification).**
+
+- Results tables report **Holm-adjusted p-values** for every comparison and metric, alongside
+  raw p-values and the reject / do-not-reject decision.
+- **The run is tied to the exact data the plan was written for.** The data file is
+  `~/scikit-uplift-data/hillstorm_no_indices.csv.gz` as downloaded by scikit-uplift (its own spelling).
+  Its SHA-256 on 2026-12-22, computed without reading any outcome, is
+  `bab6578f60db5d792f1c2372c502f029152a5249cf5ea84390f3b7f885d7234f`.
+  The analysis script recomputes the hash, stops if it differs, and writes it to the results
+  alongside the arm counts, which it asserts equal 21,306 / 21,307 / 21,387.
