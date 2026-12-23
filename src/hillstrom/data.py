@@ -1,5 +1,11 @@
+import hashlib
+from pathlib import Path
+
 import pandas as pd
-from sklift.datasets import fetch_hillstrom
+from sklift.datasets import fetch_hillstrom, get_data_dir
+
+# scikit-uplift's own file name (including its "hillstorm" spelling) in its data folder.
+DATA_FILENAME = "hillstorm_no_indices.csv.gz"
 
 ARM_LABELS = {
     "No E-Mail": "control",
@@ -31,3 +37,12 @@ def build_frame(data: pd.DataFrame, target: pd.DataFrame, treatment: pd.Series) 
 def load_hillstrom() -> pd.DataFrame:
     bunch = fetch_hillstrom(target_col="all")
     return build_frame(bunch.data, bunch.target, bunch.treatment)
+
+
+def hillstrom_csv_path() -> Path:
+    """Path of the file fetch_hillstrom() downloads and reads."""
+    return Path(get_data_dir()) / DATA_FILENAME
+
+
+def sha256_file(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()

@@ -1,7 +1,13 @@
 import pandas as pd
 import pytest
 
-from hillstrom.data import ARMS, COVARIATES, OUTCOMES, build_frame, load_hillstrom
+from hillstrom.data import ARMS, COVARIATES, OUTCOMES, build_frame, load_hillstrom, sha256_file
+
+
+def test_sha256_file_known_value(tmp_path):
+    path = tmp_path / "abc.txt"
+    path.write_bytes(b"abc")
+    assert sha256_file(path) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
 
 def _raw_sample():
