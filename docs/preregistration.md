@@ -340,3 +340,57 @@ reports which values their intervals rule out, without placing them in the §6 c
   `bab6578f60db5d792f1c2372c502f029152a5249cf5ea84390f3b7f885d7234f`.
   The analysis script recomputes the hash, stops if it differs, and writes it to the results
   alongside the arm counts, which it asserts equal 21,306 / 21,307 / 21,387.
+
+### D-2. Milestone 5 clarifications before running (2026-12-28)
+
+Logged after milestone 4 was merged and before any milestone 5 code was written or run.
+Milestone 4 has already compared outcomes between arms, so these are not blind. They are
+fixed before any *adjusted* estimate is computed, so the adjusted analysis cannot be tuned to
+its results. All items are **clarifications** of §8.
+
+**K1. Pairwise fits.** Each comparison (C1, C2, C3) is fitted on its two arms only, with the
+covariates centered at the pooled mean of those two arms. With no covariates, each fit
+reproduces the milestone 4 point estimate exactly. A single three-arm model is not used.
+
+**K2. Encoding.** The covariates of §8 are built with `design_matrix` from milestone 2:
+recency, log(history) (natural log), and mens, womens and newbie as 0/1. zip_code and channel
+become dummy variables with the first level dropped. Every column, dummies included, is centered
+before forming the treatment × covariate interactions. The reference level does not change the
+estimate. The covariates mens and womens are past-purchase flags, not arms, and tables label
+them as such.
+
+**K3. Outcome models.** OLS for all three metrics: visit and conversion as 0/1 outcomes
+(a linear probability model), and spend in dollars with zeros included, untransformed and
+uncapped, as in §7.
+
+**K4. Standard errors and intervals.** HC2 robust standard errors, as computed by statsmodels.
+Intervals and p-values use the normal distribution, with 98.33% intervals.
+
+**K5. No bootstrap for adjusted spend.** §8 does not ask for one; any bootstrap of the adjusted
+estimate would be exploratory.
+
+**K6. Measuring the narrowing.**
+
+- Observed narrowing = 1 − SE_adjusted / SE_unadjusted, where both come from the same HC2
+  regression code (the unadjusted fit has no covariates).
+- Predicted narrowing = 1 − √(1 − R²), using the control-arm R² for all covariates from
+  milestone 2 (`results/m2/r2_control.csv`, row "all (log_history)"). For visit this is 1.48%,
+  the "about 1.5%" in §8. For conversion (0.12%) and spend (0.07%) the predictions are derived
+  from the same milestone 2 table and labelled as such.
+- The shift in each point estimate is reported in its own units and in standard-error units.
+  No decision depends on it.
+
+**K7. Disagreement between adjusted and unadjusted results.** The milestone 4 (unadjusted)
+results stand for every decision: Holm significance, the J3 categories, the guardrail, and the
+break-even inputs of §10. If an adjusted result differs (a Holm decision, a visit category, or
+whether an interval excludes 0), it is reported as "adjusted analysis differs" with both
+numbers, and no conclusion changes. In particular, the adjusted spend C3 interval cannot
+resolve the J2 conflict reported in milestone 4.
+
+**K8. Multiplicity and categories.** As in §4: Holm across C1–C3 within each metric, applied to
+the adjusted p-values, with 98.33% intervals. No further correction for reporting both analyses,
+because only the unadjusted analysis decides (K7). The adjusted visit intervals are placed in the
+J3 categories for comparison only. J9 carries over: no categories for conversion or spend.
+
+**K9. Run discipline.** The milestone 5 script checks the data hash and arm counts of D-1, is
+run once, and its results are committed untouched.

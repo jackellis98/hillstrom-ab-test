@@ -20,6 +20,8 @@ pytest -m "not data"      # offline tests only
 python scripts/01_first_look.py
 python scripts/02_validity.py
 python scripts/03_power.py
+python scripts/04_primary_analysis.py
+python scripts/05_variance_reduction.py
 ```
 
 ## Results so far
@@ -31,6 +33,11 @@ python scripts/03_power.py
 - [Milestone 3: pre-registration](docs/preregistration.md): visit as the primary metric,
   three confirmatory comparisons with Holm correction, MDE of 1.11 pp for visit, a
   smallest meaningful lift of 1.0 pp (70% power), and the analysis plan for milestones 4–7.
+- [Milestone 4: primary analysis](docs/m4-primary-analysis.md): both emails meaningfully
+  raise visits (mens +7.7 pp, womens +4.5 pp, mens ahead by 3.1 pp) and raise conversion and spend
+  vs control (mens' spend lead over womens is uncertain).
+- [Milestone 5: variance reduction](docs/m5-variance-reduction.md): regression adjustment
+  narrowed intervals by at most 1.5%, as predicted, and changed no milestone 4 conclusion.
 
 ## Data notes
 
