@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.api as sm
 from scipy import stats
 from statsmodels.stats.multitest import multipletests
 from statsmodels.stats import proportion as sm_proportion
@@ -10,6 +11,8 @@ from hillstrom.inference import (
     classify_effect,
     diff_proportions,
     holm,
+    lin_adjusted,
+    lin_family,
     mean_family,
     proportion_family,
     welch_diff_means,
@@ -213,3 +216,86 @@ def test_mean_family_uses_seed_plus_index_per_comparison():
             CI_ALPHA, n_resamples=300, seed=20261222 + i)
         row = table.iloc[i]
         assert (row["boot_ci_low"], row["boot_ci_high"]) == (expected["ci_low"], expected["ci_high"])
+
+
+# --- lin_adjusted / lin_family -------------------------------------------------
+
+def _covariate_experiment(n_treated=1500, n_control=2500, seed=11):
+    """Unequal arms, a covariate that predicts y, and an effect that varies with it."""
+    rng = np.random.default_rng(seed)
+    n = n_treated + n_control
+    t = np.r_[np.ones(n_treated), np.zeros(n_control)]
+    x = rng.normal(5, 2, n)
+    channel = pd.Categorical(rng.choice(["Phone", "Web", "Multichannel"], n))
+    y = 1 + 0.8 * x + t * (0.5 + 0.3 * (x - 5)) + (channel == "Web") * 0.4 + rng.normal(0, 1 + 0.2 * t, n)
+    covariates = pd.concat([pd.DataFrame({"x": x}),
+                            pd.get_dummies(pd.Series(channel, name="channel"), prefix="channel",
+                                           drop_first=True, dtype=float)], axis=1)
+    return y, t, covariates, channel
+
+
+def test_lin_without_covariates_is_difference_in_means_with_welch_se():
+    y, t, covariates, _ = _covariate_experiment()
+    result = lin_adjusted(y, t, covariates.iloc[:, :0], CI_ALPHA)
+    welch = welch_diff_means(y[t == 1], y[t == 0], CI_ALPHA)
+    assert result["estimate"] == pytest.approx(welch["estimate"], rel=1e-12)
+    assert result["se"] == pytest.approx(welch["se"], rel=1e-10)
+
+
+def test_lin_matches_separate_regressions_per_arm():
+    y, t, covariates, _ = _covariate_experiment()
+    xbar = covariates.mean()
+    corrected_means = []
+    for arm in [1, 0]:
+        keep = t == arm
+        X_arm = covariates[keep]
+        slopes = sm.OLS(y[keep], sm.add_constant(X_arm)).fit().params.drop("const")
+        corrected_means.append(y[keep].mean() - slopes @ (X_arm.mean() - xbar))
+    result = lin_adjusted(y, t, covariates, CI_ALPHA)
+    assert result["estimate"] == pytest.approx(corrected_means[0] - corrected_means[1], rel=1e-10)
+
+
+def test_lin_does_not_depend_on_reference_level():
+    y, t, covariates, channel = _covariate_experiment()
+    all_levels = pd.get_dummies(pd.Series(channel, name="channel"), prefix="channel", dtype=float)
+    other = pd.concat([covariates[["x"]], all_levels.drop(columns="channel_Web")], axis=1)
+    a = lin_adjusted(y, t, covariates, CI_ALPHA)
+    b = lin_adjusted(y, t, other, CI_ALPHA)
+    assert a["estimate"] == pytest.approx(b["estimate"], rel=1e-10)
+    assert a["se"] == pytest.approx(b["se"], rel=1e-10)
+
+
+def test_lin_interval_and_p_value_use_normal_distribution():
+    y, t, covariates, _ = _covariate_experiment()
+    r = lin_adjusted(y, t, covariates, CI_ALPHA)
+    z_crit = stats.norm.ppf(1 - CI_ALPHA / 2)
+    assert r["ci_low"] == pytest.approx(r["estimate"] - z_crit * r["se"])
+    assert r["ci_high"] == pytest.approx(r["estimate"] + z_crit * r["se"])
+    assert r["p_value"] == pytest.approx(2 * stats.norm.sf(abs(r["estimate"] / r["se"])))
+
+
+def test_lin_predictive_covariate_narrows_the_interval():
+    y, t, covariates, _ = _covariate_experiment()
+    adjusted = lin_adjusted(y, t, covariates, CI_ALPHA)
+    unadjusted = lin_adjusted(y, t, covariates.iloc[:, :0], CI_ALPHA)
+    assert adjusted["se"] < 0.8 * unadjusted["se"]
+
+
+def test_lin_family_columns_and_values():
+    df = _synthetic_experiment()
+    rng = np.random.default_rng(3)
+    covariates = pd.DataFrame({"x": rng.normal(size=len(df))}, index=df.index)
+    table = lin_family(df, "spend", COMPARISONS, covariates, CI_ALPHA)
+    assert list(table["comparison"]) == ["C1", "C2", "C3"]
+    for i, (_, arm_a, arm_b) in enumerate(COMPARISONS):
+        pair = df["arm"].isin([arm_a, arm_b])
+        expected = lin_adjusted(df.loc[pair, "spend"], (df.loc[pair, "arm"] == arm_a).astype(float),
+                                covariates.loc[pair], CI_ALPHA)
+        welch = welch_diff_means(df.loc[df.arm == arm_a, "spend"], df.loc[df.arm == arm_b, "spend"], CI_ALPHA)
+        row = table.iloc[i]
+        assert row["estimate"] == pytest.approx(expected["estimate"])
+        assert row["se_unadj"] == pytest.approx(welch["se"], rel=1e-10)
+        assert row["narrowing"] == pytest.approx(1 - row["se"] / row["se_unadj"])
+        assert row["shift"] == pytest.approx(row["estimate"] - welch["estimate"])
+    _, adjusted = holm(table["p_value"])
+    assert table["p_holm"].to_numpy() == pytest.approx(adjusted)

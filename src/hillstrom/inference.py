@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 from scipy import stats
 
 
@@ -139,4 +140,57 @@ def mean_family(df, metric, comparisons, ci_alpha, alpha=0.05, n_resamples=10_00
     table = _add_holm(pd.DataFrame(rows), alpha)
     boot_excludes_0 = (table["boot_ci_low"] > 0) | (table["boot_ci_high"] < 0)
     table["welch_bootstrap_disagree"] = table["ci_excludes_0"] != boot_excludes_0
+    return table
+
+
+def lin_adjusted(y, treated, covariates: pd.DataFrame, alpha: float = 0.05) -> dict:
+    """Regression-adjusted difference in means (Lin, 2013) with an HC2 robust SE.
+
+    Fits y = a + tau*T + b'(x - xbar) + g'T(x - xbar) by OLS; tau is the adjusted effect.
+    Covariates are centered at their mean over all rows passed in. With no covariate columns
+    this is the plain difference in means, and its HC2 SE equals the Welch SE.
+    Intervals and p-values use the normal distribution (deviation D-2, K4).
+    """
+    y = np.asarray(y, dtype=float)
+    t = np.asarray(treated, dtype=float)
+    centered = covariates.astype(float).reset_index(drop=True)
+    centered = centered - centered.mean()
+    interactions = centered.mul(t, axis=0).add_prefix("treated_x_")
+    design = pd.concat([pd.Series(t, name="treated"), centered, interactions], axis=1)
+    fit = sm.OLS(y, sm.add_constant(design, has_constant="add")).fit(cov_type="HC2")
+    estimate = float(fit.params["treated"])
+    se = float(fit.bse["treated"])
+    z_crit = stats.norm.ppf(1 - alpha / 2)
+    z = estimate / se
+    return {
+        "estimate": estimate, "se": se,
+        "ci_low": estimate - z_crit * se, "ci_high": estimate + z_crit * se,
+        "statistic": z, "p_value": float(2 * stats.norm.sf(abs(z))),
+    }
+
+
+def lin_family(df, metric, comparisons, covariates: pd.DataFrame, ci_alpha, alpha=0.05,
+               arm_col="arm") -> pd.DataFrame:
+    """Lin-adjusted and unadjusted (HC2, no covariates) effects for each comparison, Holm on the adjusted.
+
+    covariates is indexed like df. Each comparison is fitted on its two arms only (D-2, K1).
+    narrowing = 1 - se / se_unadj; shift = estimate - estimate_unadj (D-2, K6).
+    """
+    no_covariates = covariates.iloc[:, :0]
+    rows = []
+    for label, arm_a, arm_b in comparisons:
+        pair = df[arm_col].isin([arm_a, arm_b])
+        y = df.loc[pair, metric]
+        t = (df.loc[pair, arm_col] == arm_a).astype(float)
+        adjusted = lin_adjusted(y, t, covariates.loc[pair], ci_alpha)
+        unadjusted = lin_adjusted(y, t, no_covariates.loc[pair], ci_alpha)
+        rows.append({"comparison": label, "arm_a": arm_a, "arm_b": arm_b,
+                     "n_a": int(t.sum()), "n_b": int((1 - t).sum()),
+                     "mean_a": y[t == 1].mean(), "mean_b": y[t == 0].mean(),
+                     **adjusted,
+                     **{f"{key}_unadj": value for key, value in unadjusted.items()}})
+    table = _add_holm(pd.DataFrame(rows), alpha)
+    table["narrowing"] = 1 - table["se"] / table["se_unadj"]
+    table["shift"] = table["estimate"] - table["estimate_unadj"]
+    table["shift_in_se"] = table["shift"] / table["se_unadj"]
     return table
